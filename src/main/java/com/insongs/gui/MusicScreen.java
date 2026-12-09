@@ -2,7 +2,7 @@ package com.insongs.gui;
 
 import com.insongs.audio.MusicManager;
 import com.insongs.audio.MusicTrack;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -14,7 +14,9 @@ public final class MusicScreen extends Screen {
     private final List<Button> songButtons = new ArrayList<>();
     private int scroll;
 
-    public MusicScreen() { super(Component.literal("InSongs")); }
+    public MusicScreen() {
+        super(Component.literal("InSongs"));
+    }
 
     @Override
     protected void init() {
@@ -23,19 +25,19 @@ public final class MusicScreen extends Screen {
         int left = center - panel / 2;
         int bottom = height - 42;
         addRenderableWidget(Button.builder(Component.literal("PREVIOUS"), b -> MusicManager.previous())
-                .bounds(center - 154, bottom, 94, 24).build());
+                .bounds(center - 154, bottom, 94, 20).build());
         addRenderableWidget(Button.builder(Component.literal("PLAY / PAUSE"), b -> MusicManager.togglePause())
-                .bounds(center - 52, bottom, 104, 24).build());
+                .bounds(center - 52, bottom, 104, 20).build());
         addRenderableWidget(Button.builder(Component.literal("NEXT"), b -> MusicManager.next())
-                .bounds(center + 60, bottom, 94, 24).build());
+                .bounds(center + 60, bottom, 94, 20).build());
         addRenderableWidget(Button.builder(Component.literal("−"), b -> MusicManager.setVolume(MusicManager.volume() - .1f))
-                .bounds(left + 8, bottom, 24, 24).build());
+                .bounds(left + 8, bottom, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> MusicManager.setVolume(MusicManager.volume() + .1f))
-                .bounds(left + panel - 32, bottom, 24, 24).build());
+                .bounds(left + panel - 32, bottom, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("RESCAN"), b -> {
             MusicManager.refresh();
             rebuildWidgets();
-        }).bounds(left + panel - 94, 12, 86, 22).build());
+        }).bounds(left + panel - 94, 12, 86, 20).build());
 
         songButtons.clear();
         List<MusicTrack> tracks = MusicManager.tracks();
@@ -46,7 +48,7 @@ public final class MusicScreen extends Screen {
             Button button = Button.builder(Component.literal(
                     (i == MusicManager.currentIndex() ? "♪  " : "") + tracks.get(i).title()),
                     b -> MusicManager.play(index))
-                    .bounds(left + 8, 54 + (i - scroll) * 28, panel - 16, 24).build();
+                    .bounds(left + 8, 54 + (i - scroll) * 28, panel - 16, 20).build();
             songButtons.add(button);
             addRenderableWidget(button);
         }
@@ -64,7 +66,8 @@ public final class MusicScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.fill(0, 0, width, height, 0xE90A0A0A);
         int center = width / 2;
         int panel = Math.min(430, width - 24);
@@ -74,17 +77,18 @@ public final class MusicScreen extends Screen {
         graphics.fill(left, 8, left + 1, height - 8, 0xFFBDBDBD);
         graphics.fill(left + panel - 1, 8, left + panel, height - 8, 0xFFBDBDBD);
         graphics.fill(left, height - 9, left + panel, height - 8, 0xFFBDBDBD);
-        graphics.drawCenteredString(font, Component.literal("INSONGS"), center, 20, 0xFFE8C45D);
-        graphics.drawCenteredString(font, Component.literal("PREMIUM MUSIC PLAYER"), center, 35, 0xFFBDBDBD);
-        graphics.drawString(font, Component.literal("YOUR MUSIC"), left + 12, 43, 0xFFE8C45D, false);
+        graphics.text(font, "INSONGS", center - font.width("INSONGS") / 2, 20, 0xFFE8C45D, true);
+        graphics.text(font, "PREMIUM MUSIC PLAYER", center - font.width("PREMIUM MUSIC PLAYER") / 2, 35, 0xFFBDBDBD, false);
+        graphics.text(font, "YOUR MUSIC", left + 12, 43, 0xFFE8C45D, false);
         if (MusicManager.tracks().isEmpty()) {
-            graphics.drawCenteredString(font, Component.literal("No MP3 files found"), center, 105, 0xFFFFFFFF);
-            graphics.drawCenteredString(font, Component.literal("Add songs to .minecraft/MusicPlayer/Music"), center, 121, 0xFFAAAAAA);
+            String empty = "No MP3 files found";
+            String hint = "Add songs to .minecraft/MusicPlayer/Music";
+            graphics.text(font, empty, center - font.width(empty) / 2, 105, 0xFFFFFFFF, false);
+            graphics.text(font, hint, center - font.width(hint) / 2, 121, 0xFFAAAAAA, false);
         }
-        graphics.drawString(font, Component.literal("NOW PLAYING"), left + 12, height - 87, 0xFFE8C45D, false);
-        graphics.drawString(font, Component.literal(MusicManager.currentTitle()), left + 12, height - 73, 0xFFFFFFFF, false);
-        graphics.drawString(font, Component.literal("Volume: " + Math.round(MusicManager.volume() * 100) + "%"),
-                left + 40, height - 34, 0xFFDDDDDD, false);
-        super.render(graphics, mouseX, mouseY, delta);
+        graphics.text(font, "NOW PLAYING", left + 12, height - 87, 0xFFE8C45D, false);
+        graphics.text(font, MusicManager.currentTitle(), left + 12, height - 73, 0xFFFFFFFF, false);
+        String volumeText = "Volume: " + Math.round(MusicManager.volume() * 100) + "%";
+        graphics.text(font, volumeText, left + 40, height - 34, 0xFFDDDDDD, false);
     }
 }
