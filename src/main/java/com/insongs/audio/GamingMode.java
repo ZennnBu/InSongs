@@ -20,5 +20,10 @@ public final class GamingMode {
             enabled = false;
         }
     }
+    public static synchronized void adjustVolume(Minecraft client, double amount) {
+        InSongsSettings.setGamingVolume(InSongsSettings.gamingVolume() + amount);
+        if (enabled && client != null)
+            client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(InSongsSettings.gamingVolume());
+    }
     public static synchronized boolean isEnabled() { return enabled; }
 }
