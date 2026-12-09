@@ -11,7 +11,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class LrcLyrics {
-    private static final Pattern LINE = Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\](.*)");
+    private static final Pattern TIMESTAMP = Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:[.,](\\d{1,3}))?\\]");
+    private static final Pattern OFFSET = Pattern.compile("\\[offset:([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE);
     private final List<Entry> entries;
 
     private LrcLyrics(List<Entry> entries) {
@@ -20,22 +21,35 @@ public final class LrcLyrics {
 
     public static LrcLyrics load(Path path) throws IOException {
         List<Entry> result = new ArrayList<>();
-        for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-            Matcher m = LINE.matcher(line);
-            if (!m.matches()) continue;
-            long min = Long.parseLong(m.group(1));
-            long sec = Long.parseLong(m.group(2));
-            String f = m.group(3) == null ? "0" : m.group(3);
-            long ms = f.length() == 1 ? Long.parseLong(f) * 100
-                    : f.length() == 2 ? Long.parseLong(f) * 10 : Long.parseLong(f);
-            result.add(new Entry((min * 60 + sec) * 1000 + ms, m.group(4).trim()));
+        List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
+        long offset = 0;
+        for (String line : lines) {
+            Matcher offsetMatcher = OFFSET.matcher(line);
+            if (offsetMatcher.find()) {
+                try { offset = Long.parseLong(offsetMatcher.group(1)); } catch (NumberFormatException ignored) {}
+            }
+        }
+        for (String line : lines) {
+            Matcher matcher = TIMESTAMP.matcher(line);
+            List<Long> stamps = new ArrayList<>();
+            int end = 0;
+            while (matcher.find()) {
+                long minutes = Long.parseLong(matcher.group(1));
+                long seconds = Long.parseLong(matcher.group(2));
+                String fraction = matcher.group(3) == null ? "0" : matcher.group(3);
+                long millis = fraction.length() == 1 ? Long.parseLong(fraction) * 100
+                        : fraction.length() == 2 ? Long.parseLong(fraction) * 10 : Long.parseLong(fraction);
+                stamps.add((minutes * 60 + seconds) * 1000 + millis + offset);
+                end = matcher.end();
+            }
+            if (stamps.isEmpty()) continue;
+            String text = line.substring(end).trim();
+            for (long stamp : stamps) result.add(new Entry(Math.max(0, stamp), text));
         }
         return new LrcLyrics(result);
     }
 
-    public boolean isEmpty() {
-        return entries.isEmpty();
-    }
+    public boolean isEmpty() { return entries.isEmpty(); }
 
     public String lineAt(long millis) {
         String current = "";
