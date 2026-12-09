@@ -7,6 +7,7 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
 import java.io.RandomAccessFile;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,7 +44,7 @@ public final class MusicManager {
     }
 
     public static synchronized void refresh() {
-        Path playing = currentIndex >= 0 && currentIndex < TRACKS.size() ? TRACKS.get(currentIndex).file() : null;
+        Path playing = currentTrack() == null ? null : currentTrack().file();
         TRACKS.clear();
         if (musicDir == null) return;
         try (var files = Files.list(musicDir)) {
@@ -55,34 +56,95 @@ public final class MusicManager {
             System.err.println("[InSongs] Scan failed: " + e.getMessage());
         }
         currentIndex = -1;
-        if (playing != null) {
-            for (int i = 0; i < TRACKS.size(); i++) if (TRACKS.get(i).file().equals(playing)) currentIndex = i;
-        }
+        if (playing != null) for (int i = 0; i < TRACKS.size(); i++)
+            if (TRACKS.get(i).file().equals(playing)) currentIndex = i;
     }
 
     private static MusicTrack readTrack(Path file) {
-        String fallback = strip(file.getFileName().toString());
-        String title = fallback, artist = "Unknown artist", album = "Unknown album";
+        String title = strip(file.getFileName().toString());
+        String artist = "Unknown artist", album = "Unknown album";
         try (RandomAccessFile mp3 = new RandomAccessFile(file.toFile(), "r")) {
+            String[] v2 = readId3v2(mp3);
+            if (!v2[0].isBlank()) title = v2[0];
+            if (!v2[1].isBlank()) artist = v2[1];
+            if (!v2[2].isBlank()) album = v2[2];
             if (mp3.length() >= 128) {
                 mp3.seek(mp3.length() - 128);
                 byte[] tag = new byte[128];
                 mp3.readFully(tag);
                 if (tag[0] == 'T' && tag[1] == 'A' && tag[2] == 'G') {
-                    String t = id3(tag, 3, 30), a = id3(tag, 33, 30), al = id3(tag, 63, 30);
-                    if (!t.isBlank()) title = t;
-                    if (!a.isBlank()) artist = a;
-                    if (!al.isBlank()) album = al;
+                    if (title.equals(strip(file.getFileName().toString()))) title = nonBlank(id3(tag, 3, 30), title);
+                    if (artist.equals("Unknown artist")) artist = nonBlank(id3(tag, 33, 30), artist);
+                    if (album.equals("Unknown album")) album = nonBlank(id3(tag, 63, 30), album);
                 }
             }
         } catch (Exception ignored) {}
         return new MusicTrack(title, artist, album, file);
     }
 
-    private static String id3(byte[] bytes, int offset, int length) {
-        return new String(bytes, offset, length, StandardCharsets.ISO_8859_1)
-                .replace("\0", "").trim();
+    private static String[] readId3v2(RandomAccessFile file) {
+        String[] result = {"", "", ""};
+        try {
+            file.seek(0);
+            byte[] header = new byte[10];
+            file.readFully(header);
+            if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') return result;
+            int major = header[3] & 255;
+            int size = syncSafe(header, 6);
+            if (size <= 0 || size > 16_000_000 || size > file.length() - 10) return result;
+            byte[] tag = new byte[size];
+            file.readFully(tag);
+            int offset = (header[5] & 0x40) != 0 ? extendedHeaderSize(tag, major) : 0;
+            while (offset + 10 <= tag.length) {
+                String id = new String(tag, offset, major == 2 ? 3 : 4, StandardCharsets.ISO_8859_1);
+                int frameHeader = major == 2 ? 6 : 10;
+                if (id.trim().isEmpty() || id.charAt(0) == 0) break;
+                int frameSize = major == 2 ? ((tag[offset + 3] & 255) << 16) | ((tag[offset + 4] & 255) << 8) | (tag[offset + 5] & 255)
+                        : major == 4 ? syncSafe(tag, offset + 4) : int32(tag, offset + 4);
+                if (frameSize <= 0 || offset + frameHeader + frameSize > tag.length) break;
+                String key = switch (id) {
+                    case "TIT2", "TT2" -> "title";
+                    case "TPE1", "TP1" -> "artist";
+                    case "TALB", "TAL" -> "album";
+                    default -> "";
+                };
+                if (!key.isEmpty()) {
+                    String value = decodeText(tag, offset + frameHeader, frameSize);
+                    int slot = key.equals("title") ? 0 : key.equals("artist") ? 1 : 2;
+                    result[slot] = value;
+                }
+                offset += frameHeader + frameSize;
+            }
+        } catch (Exception ignored) {}
+        return result;
     }
+
+    private static int extendedHeaderSize(byte[] tag, int version) {
+        if (tag.length < 4) return 0;
+        int size = version == 4 ? syncSafe(tag, 0) : int32(tag, 0);
+        return Math.max(0, Math.min(size, tag.length));
+    }
+    private static int syncSafe(byte[] b, int o) {
+        return ((b[o] & 127) << 21) | ((b[o + 1] & 127) << 14) | ((b[o + 2] & 127) << 7) | (b[o + 3] & 127);
+    }
+    private static int int32(byte[] b, int o) {
+        return ((b[o] & 255) << 24) | ((b[o + 1] & 255) << 16) | ((b[o + 2] & 255) << 8) | (b[o + 3] & 255);
+    }
+    private static String decodeText(byte[] b, int offset, int length) {
+        if (length <= 1) return "";
+        int encoding = b[offset] & 255;
+        Charset charset = switch (encoding) {
+            case 1 -> StandardCharsets.UTF_16;
+            case 2 -> StandardCharsets.UTF_16BE;
+            case 3 -> StandardCharsets.UTF_8;
+            default -> StandardCharsets.ISO_8859_1;
+        };
+        return new String(b, offset + 1, length - 1, charset).replace("\u0000", "").trim();
+    }
+    private static String id3(byte[] bytes, int offset, int length) {
+        return new String(bytes, offset, length, StandardCharsets.ISO_8859_1).replace("\0", "").trim();
+    }
+    private static String nonBlank(String value, String fallback) { return value == null || value.isBlank() ? fallback : value; }
 
     public static synchronized List<MusicTrack> tracks() { return List.copyOf(TRACKS); }
     public static synchronized List<MusicTrack> search(String query) {
@@ -125,6 +187,7 @@ public final class MusicManager {
             }
         } catch (Exception ignored) {}
         lyrics = null;
+        lyricLine = "";
         onlineLookupPending = true;
         OnlineLyrics.search(track.title(), pendingLyricsPath);
     }
@@ -154,11 +217,36 @@ public final class MusicManager {
         lyricLine = ""; lyrics = null; pendingLyricsPath = null; onlineLookupPending = false;
     }
     public static synchronized void next() {
+        List<String> queue = activeQueue();
+        if (!queue.isEmpty()) {
+            String current = currentTrack() == null ? "" : currentTrack().file().getFileName().toString();
+            int at = queue.indexOf(current);
+            String target = queue.get((at + 1) % queue.size());
+            int index = findTrack(target);
+            if (index >= 0) { play(index); return; }
+        }
         if (!TRACKS.isEmpty()) play((currentIndex + 1 + TRACKS.size()) % TRACKS.size());
     }
     public static synchronized void previous() {
+        List<String> queue = activeQueue();
+        if (!queue.isEmpty()) {
+            String current = currentTrack() == null ? "" : currentTrack().file().getFileName().toString();
+            int at = queue.indexOf(current);
+            String target = queue.get((at <= 0 ? queue.size() : at) - 1);
+            int index = findTrack(target);
+            if (index >= 0) { play(index); return; }
+        }
         if (!TRACKS.isEmpty()) play((currentIndex - 1 + TRACKS.size()) % TRACKS.size());
     }
+    private static int findTrack(String file) {
+        for (int i = 0; i < TRACKS.size(); i++) if (TRACKS.get(i).file().getFileName().toString().equals(file)) return i;
+        return -1;
+    }
+    private static List<String> activeQueue() {
+        List<String> queue = PLAYLISTS.get(activePlaylist);
+        return queue == null ? List.of() : List.copyOf(queue);
+    }
+    public static synchronized float volume() { return volume; }
     public static synchronized void setVolume(float value) {
         volume = Math.max(0, Math.min(1, value)); applyVolume();
     }
@@ -173,8 +261,7 @@ public final class MusicManager {
         if (clip != null && clip.isOpen()) clip.setMicrosecondPosition((long) (clip.getMicrosecondLength() * Math.max(0, Math.min(1, fraction))));
     }
     public static synchronized float progress() {
-        return clip == null || clip.getMicrosecondLength() <= 0 ? 0f
-                : (float) clip.getMicrosecondPosition() / clip.getMicrosecondLength();
+        return clip == null || clip.getMicrosecondLength() <= 0 ? 0f : (float) clip.getMicrosecondPosition() / clip.getMicrosecondLength();
     }
     public static synchronized long positionMillis() { return clip == null ? 0 : clip.getMicrosecondPosition() / 1000; }
     public static synchronized long durationMillis() { return clip == null ? 0 : clip.getMicrosecondLength() / 1000; }
@@ -184,7 +271,6 @@ public final class MusicManager {
     public static synchronized String currentAlbum() { return currentTrack() == null ? "" : currentTrack().album(); }
     public static synchronized MusicTrack currentTrack() { return currentIndex >= 0 && currentIndex < TRACKS.size() ? TRACKS.get(currentIndex) : null; }
     public static synchronized String currentLyrics() { return lyricLine; }
-    public static synchronized float volume() { return volume; }
     public static synchronized int currentIndex() { return currentIndex; }
 
     private static void loadPlaylists() {
@@ -206,7 +292,9 @@ public final class MusicManager {
         catch (Exception e) { System.err.println("[InSongs] Playlist save failed: " + e.getMessage()); }
     }
     public static synchronized List<String> playlistNames() { return List.copyOf(PLAYLISTS.keySet()); }
+    public static synchronized List<String> playlistSongs(String name) { return PLAYLISTS.containsKey(name) ? List.copyOf(PLAYLISTS.get(name)) : List.of(); }
     public static synchronized String activePlaylist() { return activePlaylist; }
+    public static synchronized void selectPlaylist(String name) { if (PLAYLISTS.containsKey(name)) activePlaylist = name; }
     public static synchronized boolean createPlaylist(String name) {
         String n = cleanName(name);
         if (n.isBlank() || PLAYLISTS.containsKey(n)) return false;
@@ -233,14 +321,26 @@ public final class MusicManager {
         if (!entries.contains(file)) entries.add(file);
         activePlaylist = name; savePlaylists(); return true;
     }
+    public static synchronized boolean removeCurrentFromPlaylist(String name) {
+        MusicTrack t = currentTrack();
+        if (t == null || !PLAYLISTS.containsKey(name)) return false;
+        boolean removed = PLAYLISTS.get(name).remove(t.file().getFileName().toString());
+        if (removed) savePlaylists();
+        return removed;
+    }
     public static synchronized void playPlaylist(String name) {
         List<String> files = PLAYLISTS.get(name);
         if (files == null || files.isEmpty()) return;
-        for (String file : files) for (int i = 0; i < TRACKS.size(); i++)
-            if (TRACKS.get(i).file().getFileName().toString().equals(file)) { activePlaylist = name; play(i); return; }
+        activePlaylist = name;
+        for (String file : files) {
+            int index = findTrack(file);
+            if (index >= 0) { play(index); return; }
+        }
     }
     private static String cleanName(String name) {
-        return name == null ? "" : name.trim().replace("|", "").replace("=", "").substring(0, Math.min(name.trim().replace("|", "").replace("=", "").length(), 32));
+        if (name == null) return "";
+        String clean = name.trim().replace("|", "").replace("=", "");
+        return clean.substring(0, Math.min(clean.length(), 32));
     }
     private static String strip(String name) { int dot = name.lastIndexOf('.'); return dot > 0 ? name.substring(0, dot) : name; }
 }
