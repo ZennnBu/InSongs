@@ -172,8 +172,13 @@ public final class MusicManager {
             clip.start();
             loadLyrics(track);
         } catch (Exception e) {
-            System.err.println("[InSongs] Playback failed: " + e.getMessage());
-            clip = null;
+            System.err.println("[InSongs] Playback failed for " + track.file().getFileName()
+                    + " (" + e.getClass().getSimpleName() + "): " + e.getMessage());
+            e.printStackTrace();
+            if (clip != null) {
+                try { clip.close(); } catch (Exception ignored) {}
+                clip = null;
+            }
         }
     }
 
