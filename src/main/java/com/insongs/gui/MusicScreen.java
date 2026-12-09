@@ -7,6 +7,9 @@ import com.insongs.audio.MusicTrack;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -106,35 +109,41 @@ public final class MusicScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        int codePoint = event.codepoint();
         if (searchFocused && !Character.isISOControl(codePoint)) {
-            searchText += codePoint; scroll = 0; rebuildWidgets(); return true;
+            searchText += new String(Character.toChars(codePoint)); scroll = 0; rebuildWidgets(); return true;
         }
         if (playlistFocused && !Character.isISOControl(codePoint)) {
-            if (playlistText.length() < 32) playlistText += codePoint;
+            if (playlistText.codePointCount(0, playlistText.length()) < 32)
+                playlistText += new String(Character.toChars(codePoint));
             return true;
         }
-        return super.charTyped(codePoint, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if (keyCode == 259) {
             if (searchFocused && !searchText.isEmpty()) {
-                searchText = searchText.substring(0, searchText.length() - 1); rebuildWidgets(); return true;
+                searchText = searchText.substring(0, searchText.offsetByCodePoints(searchText.length(), -1));
+                rebuildWidgets(); return true;
             }
             if (playlistFocused && !playlistText.isEmpty()) {
-                playlistText = playlistText.substring(0, playlistText.length() - 1); return true;
+                playlistText = playlistText.substring(0, playlistText.offsetByCodePoints(playlistText.length(), -1));
+                return true;
             }
         }
         if (keyCode == 256 && (searchFocused || playlistFocused)) {
             searchFocused = false; playlistFocused = false; return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x(), mouseY = event.y();
         int center = width / 2, panel = Math.min(430, width - 24), left = center - panel / 2;
         searchFocused = mouseX >= left + 8 && mouseX <= left + panel - 8 && mouseY >= 49 && mouseY <= 68;
         playlistFocused = mouseX >= left + 8 && mouseX <= left + panel - 8 && mouseY >= 72 && mouseY <= 91;
@@ -142,7 +151,7 @@ public final class MusicScreen extends Screen {
             MusicManager.seek((float) ((mouseX - (left + 12)) / (panel - 24)));
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
