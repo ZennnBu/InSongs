@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "insongs",
+  "version": "${version}",
+  "name": "InSongs",
+  "description": "A premium in-game MP3 player with synchronized lyrics captions.",
+  "authors": ["Zennbu"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.insongs.InSongsClient"] },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
