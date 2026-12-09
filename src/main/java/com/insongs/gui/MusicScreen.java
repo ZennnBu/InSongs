@@ -191,6 +191,31 @@ public final class MusicScreen extends Screen {
                 + Math.round(InSongsSettings.gamingVolume() * 100) + "%  •  O GUI  G Gaming  P Pause  B Prev  N Next  M Mini",
                 left + 8, height - 18, 0xFFDDDDDD, false);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int bottom = height - 42;
+        frame(graphics, left + panel - 164, 12, 94, 18, accent);
+        frame(graphics, left + panel - 64, 12, 56, 18, accent);
+        frame(graphics, left + 8, 96, 76, 18, accent);
+        frame(graphics, left + 88, 96, 76, 18, accent);
+        frame(graphics, left + 168, 96, 70, 18, accent);
+        frame(graphics, left + 242, 96, 76, 18, accent);
+        frame(graphics, left + 8, 118, 76, 18, accent);
+        frame(graphics, left + 88, 118, 76, 18, accent);
+        frame(graphics, left + 168, 118, 86, 18, accent);
+        frame(graphics, center - 154, bottom, 94, 20, accent);
+        frame(graphics, center - 52, bottom, 104, 20, accent);
+        frame(graphics, center + 60, bottom, 94, 20, accent);
+        frame(graphics, left + 8, bottom, 54, 20, accent);
+        frame(graphics, left + panel - 62, bottom, 54, 20, accent);
+        frame(graphics, left + 8, bottom - 24, 54, 18, accent);
+        frame(graphics, left + 66, bottom - 24, 54, 18, accent);
+        frame(graphics, left + panel - 124, bottom - 24, 116, 18, accent);
+    }
+
+    private static void frame(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        graphics.fill(x, y, x + w, y + 1, color);
+        graphics.fill(x, y + h - 1, x + w, y + h, color);
+        graphics.fill(x, y, x + 1, y + h, color);
+        graphics.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     private static String time(long millis) {
