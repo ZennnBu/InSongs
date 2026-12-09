@@ -73,9 +73,9 @@ public final class MusicScreen extends Screen {
                 .bounds(left + 8, bottom, 54, 20).build());
         addRenderableWidget(Button.builder(Component.literal("MUSIC +"), b -> MusicManager.setVolume(MusicManager.volume() + .1f))
                 .bounds(left + panel - 62, bottom, 54, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("GAME −"), b -> InSongsSettings.setGamingVolume(InSongsSettings.gamingVolume() - .05))
+        addRenderableWidget(Button.builder(Component.literal("GAME −"), b -> GamingMode.adjustVolume(net.minecraft.client.Minecraft.getInstance(), -.05))
                 .bounds(left + 8, bottom - 24, 54, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("GAME +"), b -> InSongsSettings.setGamingVolume(InSongsSettings.gamingVolume() + .05))
+        addRenderableWidget(Button.builder(Component.literal("GAME +"), b -> GamingMode.adjustVolume(net.minecraft.client.Minecraft.getInstance(), .05))
                 .bounds(left + 66, bottom - 24, 54, 18).build());
         addRenderableWidget(Button.builder(Component.literal("GAMING: " + (GamingMode.isEnabled() ? "ON" : "OFF")),
                 b -> GamingMode.toggle(net.minecraft.client.Minecraft.getInstance()))
@@ -157,7 +157,6 @@ public final class MusicScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
         int accent = InSongsSettings.accent();
         graphics.fill(0, 0, width, height, 0xE90A0A0A);
         int center = width / 2, panel = Math.min(430, width - 24), left = center - panel / 2;
@@ -191,6 +190,7 @@ public final class MusicScreen extends Screen {
         graphics.text(font, "MUSIC " + Math.round(MusicManager.volume() * 100) + "%  •  GAME "
                 + Math.round(InSongsSettings.gamingVolume() * 100) + "%  •  O GUI  G Gaming  P Pause  B Prev  N Next  M Mini",
                 left + 8, height - 18, 0xFFDDDDDD, false);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
     private static String time(long millis) {
