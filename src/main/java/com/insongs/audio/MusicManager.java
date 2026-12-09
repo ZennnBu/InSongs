@@ -189,7 +189,7 @@ public final class MusicManager {
         lyrics = null;
         lyricLine = "";
         onlineLookupPending = true;
-        OnlineLyrics.search(track.title(), pendingLyricsPath);
+        OnlineLyrics.search(track.title(), track.artist(), track.album(), pendingLyricsPath);
     }
 
     public static synchronized void tick() {
@@ -201,10 +201,7 @@ public final class MusicManager {
             } catch (Exception ignored) {}
         }
         if (clip == null || !clip.isOpen()) return;
-        if (clip.isRunning() && lyrics != null) {
-            String line = lyrics.lineAt(clip.getMicrosecondPosition() / 1000);
-            if (!line.isBlank()) lyricLine = line;
-        }
+        if (clip.isRunning() && lyrics != null) { lyricLine = lyrics.lineAt(clip.getMicrosecondPosition() / 1000); }
         if (!clip.isRunning() && clip.getMicrosecondLength() > 0
                 && clip.getMicrosecondPosition() >= clip.getMicrosecondLength() - 1000) next();
     }
