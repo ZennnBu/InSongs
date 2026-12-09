@@ -12,8 +12,13 @@ base {
 
 repositories {
     maven { url = "https://maven.fabricmc.net/" }
-    maven { url = "https://libraries.minecraft.net/" }
     mavenCentral()
+}
+
+// Minecraft 26.2 supplies this patched native library through its launcher,
+// but it is not a compile-time dependency for InSongs.
+configurations.configureEach {
+    exclude group: "org.lwjgl", module: "lwjgl-freetype"
 }
 
 dependencies {
