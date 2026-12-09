@@ -83,7 +83,7 @@ public final class MusicScreen extends Screen {
 
         songButtons.clear();
         List<MusicTrack> tracks = MusicManager.search(searchText);
-        int visible = Math.max(1, Math.min(5, (height - 220) / 25));
+        int visible = Math.max(1, Math.min(5, (height - 278) / 25));
         scroll = Math.max(0, Math.min(scroll, Math.max(0, tracks.size() - visible)));
         for (int i = scroll; i < Math.min(tracks.size(), scroll + visible); i++) {
             MusicTrack track = tracks.get(i);
