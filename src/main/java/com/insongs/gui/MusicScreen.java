@@ -13,6 +13,7 @@ import java.util.List;
 public final class MusicScreen extends Screen {
     private final List<Button> songButtons = new ArrayList<>();
     private int scroll;
+
     public MusicScreen() { super(Component.literal("InSongs")); }
 
     @Override
@@ -39,6 +40,7 @@ public final class MusicScreen extends Screen {
         songButtons.clear();
         List<MusicTrack> tracks = MusicManager.tracks();
         int visible = Math.max(1, Math.min(7, (height - 150) / 28));
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, tracks.size() - visible)));
         for (int i = scroll; i < Math.min(tracks.size(), scroll + visible); i++) {
             int index = i;
             Button button = Button.builder(Component.literal(
@@ -51,13 +53,27 @@ public final class MusicScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0 && !MusicManager.tracks().isEmpty()) {
+            scroll = Math.max(0, Math.min(MusicManager.tracks().size() - 1,
+                    scroll + (scrollY < 0 ? 1 : -1)));
+            rebuildWidgets();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0xE90A0A0A);
         int center = width / 2;
         int panel = Math.min(430, width - 24);
         int left = center - panel / 2;
         graphics.fill(left, 8, left + panel, height - 8, 0xFF171717);
-        graphics.fill(left, 8, left + panel, 10, 0xFFE8C45D);
+        graphics.fill(left, 8, left + panel, 9, 0xFFE8C45D);
+        graphics.fill(left, 8, left + 1, height - 8, 0xFFBDBDBD);
+        graphics.fill(left + panel - 1, 8, left + panel, height - 8, 0xFFBDBDBD);
+        graphics.fill(left, height - 9, left + panel, height - 8, 0xFFBDBDBD);
         graphics.drawCenteredString(font, Component.literal("INSONGS"), center, 20, 0xFFE8C45D);
         graphics.drawCenteredString(font, Component.literal("PREMIUM MUSIC PLAYER"), center, 35, 0xFFBDBDBD);
         graphics.drawString(font, Component.literal("YOUR MUSIC"), left + 12, 43, 0xFFE8C45D, false);
