@@ -1,5 +1,9 @@
 {
   "key.categories.insongs.controls": "InSongs Controls",
   "key.insongs.open_player": "Open InSongs Player",
-  "key.insongs.gaming_mode": "Toggle Gaming Mode"
+  "key.insongs.gaming_mode": "Toggle Gaming Mode",
+  "key.insongs.pause": "Play / Pause Music",
+  "key.insongs.next": "Next Song",
+  "key.insongs.previous": "Previous Song",
+  "key.insongs.miniplayer": "Toggle Mini Player"
 }
